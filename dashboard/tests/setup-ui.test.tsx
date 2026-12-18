@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import {JSDOM} from 'jsdom';
+import {IntegrationSetupForm} from '../src/app/integration-setup';
+import {DashboardView} from '../src/app/dashboard';
+import {createApi} from '../src/lib/api';
+import {createDashboard} from '../src/lib/dashboard';
+import type {Dashboard} from '../src/lib/dashboard';
+const dom=new JSDOM('<html><body></body></html>',{url:'https://setup.test',pretendToBeVisual:true});
+Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
+const {render,waitFor,cleanup,fireEvent}=await import('@testing-library/react');
+test('Integrations navigation mounts the owner setup form',async()=>{
+ window.sessionStorage.setItem('nexas-owner-session','setup-test-session');
+ const state={controls:{dm_paused:true,posts_paused:true},conversations:[],leads:[],queue:[],alerts:[],usage:{ai_calls:0,input_tokens:0,output_tokens:0,cost:null},integrations:[],last_dm:null,last_reply:null,last_error:null};
+ const api=createApi({storage:window.sessionStorage,fetch:async()=>Response.json(state)});
+ const d=createDashboard(api,{visibility:document,setInterval:()=>1,clearInterval:()=>{},now:()=>new Date().toISOString()});
+ const view=render(<DashboardView dashboard={d}/>);
+ await waitFor(()=>assert.ok(view.getByText('Shared operations, one source of truth.')));
+ fireEvent.click(view.getByRole('button',{name:/Integrations/}));
+ assert.ok(view.getByText('Owner integration setup'));
+ await waitFor(()=>assert.ok(view.getByRole('alert')));
+ cleanup();window.sessionStorage.clear();
+});
+test('setup labels separate app IDs, masks blank secrets and shows independent checks',async()=>{
+ const metadata={parent_app_id:'YOUR_META_APP_ID',instagram_app_id:'YOUR_INSTAGRAM_APP_ID',account_id:'YOUR_ACCOUNT_ID',login_flow:'instagram',callback_url:'https://social.example.com/api/webhook',secret_presence:{app_secret:true,access_token:true,verify_token:true},readiness:{authorization:'blocked',webhook:'local',delivery:'pending'},checks:[{key:'authorization',label:'Account authorization',status:'blocked',detail:'Owner action required',last_checked_at:null}],credentials_url:'https://developers.facebook.com/apps/YOUR_META_APP_ID/',connect_supported:false,connect_blocker:'Manual setup only'};
+ const dashboard={integrationSetup:async()=>metadata} as unknown as Dashboard;
+ const view=render(<IntegrationSetupForm dashboard={dashboard} disabled={false}/>);
+ await waitFor(()=>assert.ok(view.getByRole('combobox',{name:'Login flow'})));
+ const secret=view.getByLabelText('Instagram Login app secret (not parent Meta app secret)') as HTMLInputElement;
+ assert.equal(secret.type,'password');assert.equal(secret.value,'');
+ assert.ok(view.getByText('Account authorization'));
+ assert.ok(view.getByRole('button',{name:'Copy private terminal command'}));
+ assert.match(view.container.textContent??'',/Never checked/);
+ assert.equal(window.localStorage.length,0);assert.equal(window.sessionStorage.length,0);
+ cleanup();
+});

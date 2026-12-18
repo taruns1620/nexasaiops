@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import React from 'react';
+const dom=new JSDOM('<!doctype html><html><body></body></html>',{url:'https://owner.example'});
+globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.HTMLElement=dom.window.HTMLElement;globalThis.MutationObserver=dom.window.MutationObserver;
+Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configurable:true});
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+URL.createObjectURL=()=> 'blob:private-draft-test';URL.revokeObjectURL=()=>{};
+const {render,fireEvent,waitFor,cleanup}=await import('@testing-library/react');
+const {PostingDrafts}=await import('../src/app/posting-drafts.tsx');
+const row={item_id:'f6d7a1a3966c',version:2,latest:true,status:'previewed',caption:'Exact customer enquiry caption',account_id:'YOUR_ACCOUNT_ID',image_digest:'a'.repeat(64),binding:'b'.repeat(64),image_path:'/drafts/id/2/image',expires_at:2000000000,approved_at:null,approval:'not_approved',can_act:true,posting_paused:true,error:null,published_url:null};
+test('private draft card shows preview/caption/version/pause, search and action errors',async()=>{
+ const dashboard={drafts:async()=>({drafts:[row],posting_paused:true,blocker:'Global posting paused'}),draftImage:async()=>new Blob(['jpeg'],{type:'image/jpeg'}),draftAction:async()=>{throw new Error('Backend HTTP 409. Version changed.');},control:async()=>{}};
+ const ui=render(React.createElement(PostingDrafts,{dashboard,disabled:false}));
+ await waitFor(()=>assert.ok(ui.getByText('Exact customer enquiry caption')));
+ assert.ok(ui.getByText(/Version 2/));assert.ok(ui.getByText('Global posting paused'));
+ assert.equal(ui.queryByRole('button',{name:'Allow & post'}),null);
+ assert.equal(ui.queryByRole('button',{name:'Resume posting'}),null);
+ assert.equal(ui.queryByRole('button',{name:'Deny'}),null);
+ await waitFor(()=>assert.ok(ui.getByAltText(/Private JPEG draft/).getAttribute('src').startsWith('blob:')));
+ fireEvent.change(ui.getByLabelText('Search drafts'),{target:{value:'no match'}});
+ assert.ok(ui.getByText(/No drafts match/));
+ fireEvent.change(ui.getByLabelText('Search drafts'),{target:{value:'enquiry'}});
+ assert.ok(ui.getByText(/Telegram.*Approve.*Deny/));
+ cleanup();
+});
+test('backend draft error renders an explicit retry, never an invented empty queue',async()=>{
+ const ui=render(React.createElement(PostingDrafts,{dashboard:{drafts:async()=>{throw new Error('Draft backend offline');}},disabled:false}));
+ await waitFor(()=>assert.match(ui.getByRole('alert').textContent,/offline/));
+ assert.ok(ui.getByRole('button',{name:'Refresh drafts'}));cleanup();
+});

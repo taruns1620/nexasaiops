@@ -1,0 +1,12 @@
+.git
+.env
+**/.env*
+**/node_modules
+**/.next
+**/out
+**/__pycache__
+**/tests
+data
+workspace
+*.zip
+*.tar.gz

@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import {JSDOM} from 'jsdom';
+import {DashboardView} from '../src/app/dashboard';
+import {createDashboard} from '../src/lib/dashboard';
+import {createApi} from '../src/lib/api';
+const dom=new JSDOM('<!doctype html><html><body></body></html>',{url:'https://dashboard.test',pretendToBeVisual:true});
+Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
+const {render,fireEvent,waitFor,cleanup}=await import('@testing-library/react');
+test('enabled DM switch does not pretend worker readiness; direct blocked reason is visible',async()=>{
+ window.sessionStorage.setItem('nexas-owner-session','ui-test-session');
+ const state={controls:{dm_paused:false,posts_paused:true},conversations:[],leads:[],queue:[],alerts:[],usage:{ai_calls:0,input_tokens:0,output_tokens:0,cost:null},last_dm:null,last_reply:null,last_error:null,integrations:[{name:'direct_dm_replies',healthy:false,ready:false,blocked_reason:'worker_not_running',worker_running:false,model:'synthetic-test',updated_at:0}]};
+ const api=createApi({storage:window.sessionStorage,fetch:async()=>Response.json(state)});
+ const d=createDashboard(api,{visibility:document,setInterval:()=>1,clearInterval:()=>{},now:()=> '2026-01-01T00:00:00Z'});
+ const view=render(<DashboardView dashboard={d}/>);
+ await waitFor(()=>assert.ok(view.getByText('Shared operations, one source of truth.')));
+ assert.match(view.container.textContent??'',/Direct reply worker: worker not running/);
+ assert.doesNotMatch(view.container.textContent??'',/Enabled by backend/);
+ assert.ok(view.getByRole('button',{name:'Pause DMs'}));
+ fireEvent.click(view.getByRole('button',{name:/Integrations/}));
+ assert.match(view.container.textContent??'',/direct dm replies/);
+ cleanup();
+});

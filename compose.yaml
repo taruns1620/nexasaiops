@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8789:8000"
+    volumes:
+      - nexas-data:/app/data
+      - nexas-workspace:/app/workspace
+    stop_grace_period: 90s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+volumes:
+  nexas-data:
+  nexas-workspace:
