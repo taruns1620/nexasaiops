@@ -2,7 +2,7 @@
 
 Manage Instagram messages and image posts from your own private dashboard.
 
-**New to coding? Start with the [picture-free, step-by-step beginner guide](docs/BEGINNER-GUIDE.md).** It explains what to click, where to paste each command, what to replace, and what you should see next.
+**New to coding? Start with the [step-by-step beginner guide](docs/BEGINNER-GUIDE.md).** It explains what to click, where to paste each command, what to replace, and what you should see next.
 
 This is a separate, self-hosted copy of the Nexas workflow. You connect **your own Instagram account, Meta app, Telegram bot, and AI provider**. The author's live dashboard, passwords, customer messages, and schedules are not included.
 

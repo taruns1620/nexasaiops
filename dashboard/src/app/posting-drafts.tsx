@@ -16,7 +16,7 @@ export function PostingDrafts({dashboard}:{dashboard:Dashboard;disabled:boolean}
  const [data,setData]=useState<DraftList|null>(null);const [error,setError]=useState<string|null>(null);
  const [search,setSearch]=useState('');const [history,setHistory]=useState(false);
  const load=useCallback(async()=>{try{setData(await dashboard.drafts());setError(null);}catch(e){setError(e instanceof Error?e.message:'Draft backend unavailable');}},[dashboard]);
- useEffect(()=>{void load();const timer=setInterval(()=>{if(document.visibilityState==='visible')void load();},15000);return()=>clearInterval(timer);},[load]);
+ useEffect(()=>{const first=setTimeout(()=>{void load();},0);const timer=setInterval(()=>{if(document.visibilityState==='visible')void load();},15000);return()=>{clearTimeout(first);clearInterval(timer);};},[load]);
  const items=data?.drafts.filter(d=>(history||d.latest)&&`${d.item_id} ${d.version} ${d.caption} ${d.status}`.toLowerCase().includes(search.toLowerCase()))??[];
  return <section className="card posting-drafts"><div className="section-heading"><div><h3>Private image drafts — read only</h3><p>Telegram alone: Approve / Deny each exact post. Overview alone: master Pause / Resume. Saved valid approvals dispatch automatically when resumed.</p></div><button onClick={()=>void load()}>Refresh drafts</button></div>
  {error&&<div className="error" role="alert">{error} Refresh to recover current server state.</div>}
@@ -25,8 +25,8 @@ export function PostingDrafts({dashboard}:{dashboard:Dashboard;disabled:boolean}
  <label className="draft-history"><input type="checkbox" checked={history} onChange={e=>setHistory(e.target.checked)}/> Show superseded versions</label>
  {items.length===0?<p className="empty">No drafts match this search or no owner drafts exist.</p>:items.map(draft=><article className="draft-card" key={`${draft.item_id}:${draft.version}`}>
  <div className="draft-visual"><PrivatePreview draft={draft} dashboard={dashboard}/></div><div className="draft-detail"><h4>{draft.item_id} · Version {draft.version}</h4><span className="badge">State: {draft.status} · {draft.approval}</span>
- <p className="fine">Account @{draft.account_id}</p><p className="eyebrow">Exact caption</p><pre className="draft-caption">{draft.caption}</pre>
- <p className="fine">Approval expires: {draft.expires_at?new Date(draft.expires_at*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Not issued'}</p>
+ <p className="fine">Account ID: {draft.account_id}</p><p className="eyebrow">Exact caption</p><pre className="draft-caption">{draft.caption}</pre>
+ <p className="fine">Approval expires: {draft.expires_at?new Date(draft.expires_at*1000).toLocaleString():'Not issued'}</p>
  <details><summary>Exact image SHA-256 / binding</summary><pre className="draft-digest">{draft.image_digest}{'\n'}{draft.binding}</pre></details>
  {draft.error&&<p className="error">{draft.error}</p>}{draft.dispatch_status&&<p className="fine">Publish dispatch: {draft.dispatch_status}</p>}
  {draft.published_url&&<a href={draft.published_url} target="_blank" rel="noreferrer">View verified published post</a>}</div></article>)}</>}

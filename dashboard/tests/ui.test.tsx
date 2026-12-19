@@ -24,8 +24,9 @@ test('owner login shows Telegram instructions, submits code, renders actual empt
     return Response.json(String(url).endsWith('/session') ? { token: 'ui-test-session', expires_in: 300 } : state);
   });
   const view = render(<DashboardView dashboard={d}/>);
-  assert.match(view.container.textContent ?? '', /@RoneeNexusAIOpsBot/);
-  assert.match(view.container.textContent ?? '', /\/nexas login/);
+  assert.match(view.container.textContent ?? '', /your configured Telegram bot/);
+  assert.match(view.container.textContent ?? '', /\/login/);
+  assert.equal(view.container.querySelector('a[href^="https://t.me/"]'), null);
   assert.equal(view.queryByRole('button', { name: /simulate|send message|add lead/i }), null);
   fireEvent.change(view.getByLabelText('One-time owner code'), { target: { value: 'ui-test-code' } });
   fireEvent.click(view.getByRole('button', { name: 'Unlock workspace' }));
@@ -40,16 +41,17 @@ test('owner login shows Telegram instructions, submits code, renders actual empt
   cleanup();
 });
 
-test('posting queue shows backend Composio last post URL without a root last_post', async () => {
+test('posting queue shows the confirmed URL from its approved draft record', async () => {
   window.sessionStorage.setItem('nexas-owner-session', 'ui-test-session');
   const url = 'https://www.instagram.com/p/contract-test-only/';
   const state = { controls: { dm_paused: true, posts_paused: true }, conversations: [], leads: [], queue: [], alerts: [], usage: { ai_calls: 0, input_tokens: 0, output_tokens: 0, cost: null }, last_dm: null, last_reply: null, last_error: null, integrations: [{ name: 'composio', healthy: true, updated_at: 0, last_post_url: url }] };
-  const api = createApi({ storage: window.sessionStorage, fetch: async () => Response.json(state) });
+  const published={item_id:'published-test',version:1,latest:true,status:'published',caption:'Approved test caption',account_id:'YOUR_ACCOUNT_ID',image_digest:'a'.repeat(64),binding:'b'.repeat(64),image_path:null,expires_at:null,approved_at:1,approval:'approval_saved',can_act:false,posting_paused:true,error:null,published_url:url};
+  const api = createApi({ storage: window.sessionStorage, fetch: async target => Response.json(String(target).endsWith('/drafts')?{drafts:[published],posting_paused:true,blocker:''}:state) });
   const d = createDashboard(api, { visibility: document, setInterval: () => 1, clearInterval: () => {}, now: () => '2026-01-01T00:00:00Z' });
   const view = render(<DashboardView dashboard={d}/>);
   await waitFor(() => assert.ok(view.getByText('Shared operations, one source of truth.')));
   fireEvent.click(view.getByRole('button', { name: /Posting queue/ }));
-  assert.match(view.container.textContent ?? '', /https:\/\/www.instagram.com\/p\/contract-test-only\//);
+  await waitFor(()=>assert.equal(view.getByRole('link',{name:'View verified published post'}).getAttribute('href'),url));
   assert.doesNotMatch(view.container.textContent ?? '', /No post reported/);
   cleanup();
 });
@@ -87,7 +89,7 @@ test('inbox/history, takeover and pause controls use backend state; records and 
   assert.match(view.container.textContent ?? '', /Contract record only/);
   fireEvent.click(view.getByRole('button', { name: /Posting queue/ }));
   assert.match(view.container.textContent ?? '', /Approval required/);
-  assert.match(view.container.textContent ?? '', /No post reported/);
+  assert.match(view.container.textContent ?? '', /Held legacy queue/);
   fireEvent.click(view.getByRole('button', { name: /Integrations/ }));
   assert.match(view.container.textContent ?? '', /Meta connection blocked/);
   assert.match(view.container.textContent ?? '', /auth_required/);

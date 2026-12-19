@@ -39,7 +39,7 @@ export function DashboardView({ dashboard }: { dashboard: Dashboard }) {
       <div className="brand"><span className="brand-mark">N</span><div><h1>NexasAiOps</h1><p>AI Operations Platform</p></div></div>
       <span className="badge">Owner access only</span><h2>Your operations.<br/><span className="accent">One shared workspace.</span></h2>
       <p>State stays on the VPS. This dashboard is a secure window into the same operations used by your Telegram bot.</p>
-      <div className="login-instructions">Open <a href="https://t.me/RoneeNexusAIOpsBot" target="_blank" rel="noreferrer">@RoneeNexusAIOpsBot</a> in Telegram and send <code>/nexas login</code>. Enter the one-time owner code below. Codes expire after 5 minutes.</div>
+      <div className="login-instructions">Open your configured Telegram bot in a private chat and send <code>/login</code>. You can also create a code using the server command in the setup guide. Enter that one-time owner code below. Codes expire after 5 minutes.</div>
       {error && <div className="error" role="alert">{error}</div>}
       <form onSubmit={event => { event.preventDefault(); const entered = code; setCode(""); void dashboard.login(entered); }}>
         <label htmlFor="owner-code">One-time owner code</label>
