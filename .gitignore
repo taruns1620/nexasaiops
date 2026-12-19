@@ -23,3 +23,5 @@ workspace/
 *.zip
 control/repair-backups-*/
 .DS_Store
+compose.override.yaml
+backups/

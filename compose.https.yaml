@@ -1,0 +1,21 @@
+# Optional: copy to compose.override.yaml only on a fresh server with ports 80/443 free.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL to your HTTPS origin in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - nexas-caddy-data:/data
+      - nexas-caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+volumes:
+  nexas-caddy-data:
+  nexas-caddy-config:
